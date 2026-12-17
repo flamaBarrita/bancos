@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Sin conexiones externas: todo se sirve y se guarda en este mismo origen. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Recordatorio local de fechas de pago de tarjetas">
+  <title>Mis pagos</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <h1 class="marca"><img src="icons/icon.svg" alt="" width="28" height="28"> Mis pagos</h1>
+    <button id="btn-instalar" class="secundario chico" hidden>Instalar app</button>
+  </header>
+
+  <main>
+    <!-- Checklist del mes -->
+    <section id="vista-mes" class="vista" aria-labelledby="titulo-mes">
+      <div class="nav-mes">
+        <button id="mes-anterior" class="icono" aria-label="Mes anterior">‹</button>
+        <div class="titulo-mes">
+          <h2 id="titulo-mes"></h2>
+          <button id="ir-hoy" class="enlace" hidden>Volver al mes actual</button>
+        </div>
+        <button id="mes-siguiente" class="icono" aria-label="Mes siguiente">›</button>
+      </div>
+      <div id="resumen"></div>
+      <ul id="lista-pagos" class="lista"></ul>
+    </section>
+
+    <!-- Administración de tarjetas -->
+    <section id="vista-tarjetas" class="vista" hidden>
+      <div class="cabecera-vista">
+        <h2>Mis tarjetas</h2>
+        <button id="btn-agregar" class="primario">+ Agregar</button>
+      </div>
+      <ul id="lista-tarjetas" class="lista"></ul>
+    </section>
+
+    <!-- Ajustes -->
+    <section id="vista-ajustes" class="vista" hidden>
+      <h2>Ajustes</h2>
+
+      <div class="panel">
+        <h3>Notificaciones</h3>
+        <p id="estado-notif" class="estado"></p>
+        <div class="botones">
+          <button id="btn-notif" class="primario" hidden>Activar notificaciones</button>
+          <button id="btn-probar" class="secundario" hidden>Enviar prueba</button>
+        </div>
+        <p class="nota">Recibes un aviso cuando un pago sin marcar está dentro de los días de anticipación que elegiste, o ya venció. Se revisa al abrir la app y cada 30 minutos mientras está abierta. En Chrome/Edge con la app instalada también se revisa en segundo plano (el navegador decide cuándo, aproximadamente cada 12 h).</p>
+      </div>
+
+      <div class="panel">
+        <h3>Recordatorios en tu calendario</h3>
+        <p class="nota">La opción más confiable: descarga un archivo <strong>.ics</strong> e impórtalo en el calendario de tu teléfono o computadora. Crea un evento mensual por tarjeta con alarma, y funciona aunque no abras la app. Vuelve a descargarlo si cambias las fechas.</p>
+        <div class="botones"><button id="btn-ics" class="secundario">Descargar recordatorios (.ics)</button></div>
+      </div>
+
+      <div class="panel">
+        <h3>Respaldo</h3>
+        <p class="nota">Tus datos se guardan solo en este navegador y en este dispositivo. Exporta un respaldo de vez en cuando o para pasarlos a otro equipo.</p>
+        <div class="botones">
+          <button id="btn-exportar" class="secundario">Exportar respaldo</button>
+          <label class="boton secundario">Importar respaldo<input type="file" id="input-importar" accept="application/json,.json" hidden></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Privacidad</h3>
+        <p class="nota">Esta app no tiene servidor, cuentas ni base de datos remota, y no se conecta a internet. Nunca guardes el número completo de tu tarjeta, el CVV ni contraseñas: solo necesitas un nombre y, si quieres, los últimos 4 dígitos.</p>
+        <p id="estado-almacen" class="nota"></p>
+        <div class="botones"><button id="btn-borrar" class="peligro">Borrar todos los datos</button></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="pestanas" aria-label="Secciones">
+    <button data-vista="mes" aria-current="page"><span aria-hidden="true">☑</span>Este mes</button>
+    <button data-vista="tarjetas"><span aria-hidden="true">▭</span>Tarjetas</button>
+    <button data-vista="ajustes"><span aria-hidden="true">⚙</span>Ajustes</button>
+  </nav>
+
+  <dialog id="dlg-tarjeta" aria-labelledby="dlg-titulo">
+    <form id="form-tarjeta" novalidate>
+      <h2 id="dlg-titulo">Nueva tarjeta</h2>
+      <input type="hidden" name="tarjetaId">
+
+      <label class="campo">Nombre de la tarjeta *
+        <input name="nombre" required maxlength="40" placeholder="Ej. Visa Oro" autocomplete="off">
+      </label>
+      <div class="fila-campos">
+        <label class="campo">Banco
+          <input name="banco" maxlength="40" placeholder="Ej. BBVA" autocomplete="off">
+        </label>
+        <label class="campo">Últimos 4 dígitos
+          <input name="ultimos4" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="1234" autocomplete="off">
+        </label>
+      </div>
+      <div class="fila-campos">
+        <label class="campo">Día límite de pago *
+          <input name="diaPago" type="number" min="1" max="31" required inputmode="numeric" placeholder="1–31">
+        </label>
+        <label class="campo">Día de corte
+          <input name="diaCorte" type="number" min="1" max="31" inputmode="numeric" placeholder="1–31">
+        </label>
+      </div>
+      <div class="fila-campos">
+        <label class="campo">Monto estimado
+          <input name="monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Opcional">
+        </label>
+        <label class="campo">Avisar días antes
+          <input name="diasAviso" type="number" min="0" max="15" inputmode="numeric" value="3">
+        </label>
+      </div>
+      <label class="campo campo-color">Color
+        <input name="color" type="color" value="#0f766e">
+      </label>
+      <p class="nota">Si el día no existe en un mes (p. ej. 31 en febrero), se usa el último día de ese mes. No escribas el número completo ni el CVV.</p>
+      <p id="form-error" class="error" role="alert"></p>
+      <div class="botones fin">
+        <button type="button" id="btn-cancelar" class="secundario">Cancelar</button>
+        <button type="submit" class="primario">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="nucleo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
